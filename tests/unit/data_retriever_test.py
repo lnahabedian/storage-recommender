@@ -8,6 +8,7 @@ from storage_recommender.constants import AT_REST_COSTS_PER_GB
 from storage_recommender.data_retriever import bytes_to_gb
 from storage_recommender.data_retriever import DataRetriever
 from storage_recommender.data_row import BucketConfigRow
+from storage_recommender.data_row import ReplicationsRow
 
 BUCKETS = {
     'us': ('multi-region', 'US', None),
@@ -106,7 +107,7 @@ async def test_buckets_are_matched_to_their_price(configs):
         [types.SimpleNamespace(name=name) for name in BUCKETS],
         configs, {}, {})
 
-    prices = {row['bucket_name']: configs[row['config_id']].price_at_rest
+    prices = {row.bucket_name: configs[row.config_id].price_at_rest
               for row in retriever.buckets}
     assert prices == {
         'us': 0.026, 'nam4': 0.044, 'custom': 0.0473, 'asia': 0.026,
@@ -122,12 +123,13 @@ async def test_replication_price_depends_on_location(configs):
     rates = {'us': default, 'nam4': turbo, 'custom': turbo, 'asia': default,
              'asia1': turbo, 'india': default, 'australia': turbo}
     retriever.replications = [
-        {'bucket_name': name, 'replication_price': rate}
+        ReplicationsRow(bucket_name=name, replication_price=rate,
+                        obj_replications_30d=1)
         for name, rate in rates.items()]
     await retriever.build_bucket_data(
         [types.SimpleNamespace(name=name) for name in rates], configs, {}, {})
 
-    assert {row['bucket_name']: row['replication_price']
+    assert {row.bucket_name: row.replication_price
             for row in retriever.replications} == {
         'us': 0.02, 'nam4': 0.04, 'custom': 0.04, 'asia': 0.08,
         'asia1': 0.11, 'india': 0.08, 'australia': 0.12,
@@ -155,10 +157,10 @@ async def test_retrieve_data(configs, metrics):
     retriever = DataRetriever('project', FakeStorage(metrics))
     await retriever.retrieve_data(configs)
 
-    assert retriever.buckets[0]['size_GB'] == 2
-    assert retriever.buckets[0]['avg_obj_per_GB'] == 5
-    assert retriever.operations[0]['class_b_count'] == 7
-    assert retriever.replications[0]['obj_replications_30d'] == 5
+    assert retriever.buckets[0].size_GB == 2
+    assert retriever.buckets[0].avg_obj_per_GB == 5
+    assert retriever.operations[0].class_b_count == 7
+    assert retriever.replications[0].obj_replications_30d == 5
 
 
 @pytest.mark.asyncio

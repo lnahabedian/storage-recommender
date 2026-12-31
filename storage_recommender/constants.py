@@ -194,7 +194,7 @@ def configurable_dual_region_costs() -> dict[str, list[float]]:
             result[dual_region_location([first, second])] = [
                 round(a + b, 6) for a, b in zip(
                     DUAL_REGION_COSTS_PER_GB[first],
-                    DUAL_REGION_COSTS_PER_GB[second])]
+                    DUAL_REGION_COSTS_PER_GB[second], strict=True)]
     return result
 
 

@@ -1,6 +1,7 @@
 """Extract bucket data from GCS and Cloud Monitoring."""
 
 import asyncio
+import json
 import logging
 from typing import Any
 
@@ -43,8 +44,8 @@ def check_response(content: dict[str, Any]) -> None:
 class DataRetriever:
     """Collect the rows to be stored in BigQuery for a project.
 
-    After calling retrieve_data, the rows are available as dictionaries in
-    buckets, operations and replications.
+    After calling retrieve_data, the rows are available in buckets, operations
+    and replications.
     """
 
     method_to_class = {'WriteObject': 'a', 'ListObjects': 'a',
@@ -86,7 +87,7 @@ class DataRetriever:
         results = await asyncio.gather(
             self.get_total_bytes(minutes=15, headers=headers),
             self.get_object_count(minutes=15, headers=headers),
-            self.storage.list_buckets(self.project),  # type: ignore
+            self.storage.list_buckets(self.project),
             self.sum_replications(minutes=90, headers=headers),
             self.sum_operations(minutes=43800,  # 30 days
                                 headers=headers),
@@ -154,14 +155,29 @@ class DataRetriever:
                 default_storage_class=storage_class, config_id=config_id,
                 object_count=obj_count, size_GB=size,
                 avg_obj_per_GB=obj_per_gb,
-            ).model_dump())
+            ))
 
         # Replication metrics don't include the location, so local rates are
         # applied here, once each bucket's location is known.
         for row in self.replications:
-            price = row['replication_price']
-            costs = replication_costs.get(row['bucket_name'], {})
-            row['replication_price'] = costs.get(price, price)
+            price = row.replication_price
+            costs = replication_costs.get(row.bucket_name, {})
+            row.replication_price = costs.get(price, price)
+
+    async def query_metrics(self, mql_query: str, headers: dict[str, str],
+                            timeout: int = 10) -> list[TimeSeriesData]:
+        """Run a query in Cloud Monitoring and return its time series.
+
+        Raises RuntimeError if the response is incomplete.
+        """
+        response = await self.storage.session.post(
+            self.url, data=json.dumps({'query': mql_query}), headers=headers,
+            timeout=timeout,
+        )
+        content: dict[str, Any] = await response.json(content_type=None)
+        check_response(content)
+        return [TimeSeriesData(item)
+                for item in content.get('timeSeriesData', [])]
 
     async def get_total_bytes(self, minutes: int, headers: dict[str, str],
                               ) -> dict[str, int]:
@@ -175,15 +191,10 @@ class DataRetriever:
             '[value_total_bytes_mean_max: max(value_total_bytes_mean)] '
             f'| within {str(minutes)}m'
         )
-        response = await self.storage.session.post(
-            self.url, data=f'{{"query": "{mql_query}" }}', headers=headers,
-        )
-        content: dict[str, Any] = await response.json(content_type=None)
-        check_response(content)
+        all_series = await self.query_metrics(mql_query, headers)
 
         bucket_bytes: dict[str, int] = {}
-        for item in content.get('timeSeriesData', []):
-            time_series = TimeSeriesData(item)
+        for time_series in all_series:
             size_gb = bytes_to_gb(time_series.value)
             bucket_bytes[time_series.fst_label()] = size_gb
 
@@ -201,15 +212,10 @@ class DataRetriever:
             '[value_object_count_mean_max: max(value_object_count_mean)] '
             f'| within {str(minutes)}m'
         )
-        response = await self.storage.session.post(
-            self.url, data=f'{{"query": "{mql_query}" }}', headers=headers,
-        )
-        content: dict[str, Any] = await response.json(content_type=None)
-        check_response(content)
+        all_series = await self.query_metrics(mql_query, headers)
 
         bucket_objects: dict[str, int] = {}
-        for item in content.get('timeSeriesData', []):
-            time_series = TimeSeriesData(item)
+        for time_series in all_series:
             bucket_objects[time_series.fst_label()] = int(time_series.value)
 
         return bucket_objects
@@ -232,22 +238,17 @@ class DataRetriever:
             'aggregate(value_object_replications_last_30d_sum)] '
             f'| within {str(minutes)}m'
         )
-        response = await self.storage.session.post(
-            self.url, data=f'{{"query": "{mql_query}" }}', headers=headers,
-        )
-        content: dict[str, Any] = await response.json(content_type=None)
-        check_response(content)
+        all_series = await self.query_metrics(mql_query, headers)
 
-        for item in content.get('timeSeriesData', []):
-            time_series = TimeSeriesData(item)
+        for time_series in all_series:
             if time_series.fst_label() != 'DEFAULT':
                 price = TURBO_REPLICATION_COST
             else:
                 price = DEFAULT_REPLICATION_COST
             self.replications.append(ReplicationsRow(
                 bucket_name=time_series.snd_label(), replication_price=price,
-                obj_replications_30d=time_series.value,
-            ).model_dump())
+                obj_replications_30d=int(time_series.value),
+            ))
 
     async def sum_operations(self, minutes: int, headers: dict[str, str],
                              ) -> dict[str, dict[str, int]]:
@@ -265,46 +266,30 @@ class DataRetriever:
             'sum(value_request_count_aggregate)] '
             f'| within {str(minutes)}m'
         )
-        response = await self.storage.session.post(
-            self.url, data=f'{{"query": "{mql_query}" }}',
-            headers=headers, timeout=100,
-        )
-        content: dict[str, Any] = await response.json(content_type=None)
-        check_response(content)
+        all_series = await self.query_metrics(mql_query, headers, timeout=100)
 
         op_counts: dict[str, dict[str, int]] = {}
         # Creating a dict[bucket_name, dict[ [a|b|d|f] : amount]]
-        for item in content.get('timeSeriesData', []):
-            time_serie = TimeSeriesData(item)
+        for time_series in all_series:
             try:
-                class_ = self.method_to_class[time_serie.fst_label()]
+                class_ = self.method_to_class[time_series.fst_label()]
             except KeyError:
                 logger.warning('method %s has no class A, B, F or D',
-                               time_serie.fst_label())
+                               time_series.fst_label())
                 continue
-            bucket_name = time_serie.snd_label()
-            if bucket_name not in op_counts:
-                op_counts[bucket_name] = {class_: time_serie.value}
-            else:
-                if class_ in op_counts[bucket_name]:
-                    op_counts[bucket_name][class_] += time_serie.value
-                else:
-                    op_counts[bucket_name][class_] = time_serie.value
+            bucket_name = time_series.snd_label()
+            bucket_ops = op_counts.setdefault(bucket_name, {})
+            bucket_ops[class_] = (bucket_ops.get(class_, 0)
+                                  + int(time_series.value))
         return op_counts
 
     def build_operations(self, op_counts: dict[str, dict[str, int]]) -> None:
         """Fill self.operations, using 0 for the classes without operations."""
         for bucket_name, ops_dict in op_counts.items():
-            row = OperationsRow(
-                bucket_name=bucket_name, class_a_count=0, class_b_count=0,
-                class_f_count=0, deletions_count=0,
-            )
-            if 'a' in ops_dict:
-                row.class_a_count = ops_dict['a']
-            if 'b' in ops_dict:
-                row.class_b_count = ops_dict['b']
-            if 'f' in ops_dict:
-                row.class_f_count = ops_dict['f']
-            if 'd' in ops_dict:
-                row.deletions_count = ops_dict['d']
-            self.operations.append(row.model_dump())
+            self.operations.append(OperationsRow(
+                bucket_name=bucket_name,
+                class_a_count=ops_dict.get('a', 0),
+                class_b_count=ops_dict.get('b', 0),
+                class_f_count=ops_dict.get('f', 0),
+                deletions_count=ops_dict.get('d', 0),
+            ))

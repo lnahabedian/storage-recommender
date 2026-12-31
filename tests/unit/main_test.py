@@ -5,9 +5,13 @@ import types
 import pytest
 
 from storage_recommender import main
+from storage_recommender.data_row import OperationsRow
+
+ROW = OperationsRow(bucket_name='us', class_a_count=1, class_b_count=2,
+                    class_f_count=3, deletions_count=4)
 
 
-def fake_table(response):
+def fake_table(response, inserted=None):
     """Return a Table class whose inserts answer the given response."""
     class Table:
         """Fake BigQuery table."""
@@ -21,16 +25,23 @@ def fake_table(response):
         async def __aexit__(self, *_args):
             pass
 
-        async def insert(self, _rows):
+        async def insert(self, rows):
+            if inserted is not None:
+                inserted.extend(rows)
             return response
     return Table
 
 
 @pytest.mark.asyncio
 async def test_store_table(monkeypatch):
-    """A successful insert doesn't raise."""
-    monkeypatch.setattr(main, 'Table', fake_table({'kind': 'ok'}))
-    await main.store_table('project', 'gcs_buckets', [{}])
+    """Rows are inserted as dictionaries."""
+    inserted = []
+    monkeypatch.setattr(main, 'Table', fake_table({'kind': 'ok'}, inserted))
+    await main.store_table('project', 'gcs_operations', [ROW])
+    assert inserted == [{
+        'bucket_name': 'us', 'class_a_count': 1, 'class_b_count': 2,
+        'class_f_count': 3, 'deletions_count': 4,
+    }]
 
 
 @pytest.mark.asyncio
@@ -39,7 +50,7 @@ async def test_store_table_fails_on_rejected_rows(monkeypatch):
     monkeypatch.setattr(main, 'Table', fake_table(
         {'insertErrors': [{'index': 0}]}))
     with pytest.raises(RuntimeError, match='gcs_buckets'):
-        await main.store_table('project', 'gcs_buckets', [{}])
+        await main.store_table('project', 'gcs_buckets', [ROW])
 
 
 @pytest.mark.asyncio
