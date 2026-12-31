@@ -142,12 +142,16 @@ And later we can execute the ``curl`` command:
 
 .. code-block:: console
 
-  curl -H "Authorization: Bearer ${AUTH_TOKEN}" https://<cloud-run-url>/recommend\?dryrun\=1
+  curl -X POST -H "Authorization: Bearer ${AUTH_TOKEN}" https://<cloud-run-url>/recommend\?dryrun\=1
 
 
 When passing the parameter ``dryrun=1`` the process will run but it will not
 store data into BQ tables. Please, recall to remove this parameter if you want
 to remove old data and store new one at BQ.
+
+Each table is replaced in a single step: if something fails, it keeps its old
+data. Tables are replaced one by one, so after an error some of them may already
+have new data. Run the process again to update them all.
 
 Run it locally
 ~~~~~~~~~~~~~~
@@ -159,7 +163,7 @@ start the app with docker compose:
 
   export GOOGLE_APPLICATION_CREDENTIALS=/path/to/key.json
   docker compose up --build storage_recommender
-  curl http://localhost:8080/recommend?dryrun=1
+  curl -X POST http://localhost:8080/recommend?dryrun=1
 
 Unit tests don't need a key:
 

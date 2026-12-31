@@ -12,6 +12,10 @@ SCOPES = [
 GCP_MONITORING_BASE_URL = os.environ.get(
     'GCP_MONITORING_BASE_URL', 'https://monitoring.googleapis.com'
 )
+BIGQUERY_BASE_URL = os.environ.get(
+    'BIGQUERY_BASE_URL', 'https://bigquery.googleapis.com'
+)
+DATASET = 'billing'
 
 SINGLE_CLASS_A_COSTS = [0.005, 0.01, 0.02, 0.05]    # per 1000 ops
 SINGLE_CLASS_B_COSTS = [0.0004, 0.001, 0.01, 0.05]  # per 1000 ops

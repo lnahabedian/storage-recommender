@@ -10,7 +10,7 @@ URL = 'http://storage_recommender:8080/'
 async def test_retrieve_data():
     """A dry run retrieves all the data successfully."""
     async with aiohttp.ClientSession() as session:
-        async with session.get(f'{URL}recommend?dryrun=1') as response:
+        async with session.post(f'{URL}recommend?dryrun=1') as response:
             print(response)
             if response:
                 content: dict[str, str] = await response.json(

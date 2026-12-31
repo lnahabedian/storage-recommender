@@ -7,8 +7,6 @@ from collections.abc import AsyncGenerator
 from collections.abc import Sequence
 
 from fastapi import FastAPI
-from gcloud.aio.bigquery import Job
-from gcloud.aio.bigquery import Table
 from gcloud.aio.storage import Storage
 from pydantic import BaseModel
 
@@ -20,6 +18,7 @@ from .constants import SINGLE_CLASS_B_COSTS
 from .constants import STORAGE_CLASSES
 from .data_retriever import DataRetriever
 from .data_row import BucketConfigRow
+from .table_loader import replace_table
 
 
 @contextlib.asynccontextmanager
@@ -60,7 +59,7 @@ async def root() -> dict[str, str]:
     return {'message': 'OK'}
 
 
-@app.get('/recommend')
+@app.post('/recommend')
 async def recommend(dryrun: bool = False) -> dict[str, str]:
     """Retrieve GCS data from Google metrics and write it into BigQuery.
 
@@ -81,43 +80,9 @@ async def recommend(dryrun: bool = False) -> dict[str, str]:
         }
 
         for table_name, rows in tables.items():
-            await drop_table(project, table_name)
-            await store_table(project, table_name, rows)
+            await replace_table(project, table_name, rows)
 
     return {'message': 'Recommend OK'}
-
-
-async def drop_table(project: str, name: str) -> None:
-    """Delete all the rows of a table in the billing dataset."""
-    async with Job(project=project) as job:
-        query = f'TRUNCATE TABLE `{project}.billing.{name}`'
-        response = await job.query(  # type: ignore[attr-defined]
-            {'query': query, 'useLegacySql': False}
-        )
-        logger.info(
-            '%s rows were TRUNCATED ', response['dmlStats']['deletedRowCount']
-        )
-
-
-async def store_table(
-    project: str, name: str, rows: Sequence[BaseModel]
-) -> None:
-    """Insert rows into a table in the billing dataset.
-
-    Raises RuntimeError if BigQuery rejects any row.
-    """
-    async with Table(
-        dataset_name='billing', table_name=name, project=project
-    ) as table:
-        data = [row.model_dump() for row in rows]
-        response = await table.insert(data)  # type: ignore[attr-defined]
-        logger.info('INSERT output: %s', response)
-        # BigQuery reports rejected rows in a successful response
-        if response.get('insertErrors'):
-            raise RuntimeError(
-                f'Rows rejected by BigQuery table {name}: '
-                f'{response["insertErrors"]}'
-            )
 
 
 def build_buckets_config() -> list[BucketConfigRow]:
