@@ -1,0 +1,31 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.11"
+      - run: pipx install poetry==2.5.4
+      - run: poetry install
+      - run: poetry run ruff check .
+      - run: poetry run mypy
+      # The end-to-end test needs GCP credentials
+      - run: poetry run pytest tests/unit
+
+  docker:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - run: docker compose build
+      - run: docker compose run --rm --no-deps tests tests/unit
