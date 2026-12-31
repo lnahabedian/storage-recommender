@@ -21,8 +21,10 @@ def test_configurable_dual_region_bills_both_regions():
 def test_only_available_pairs_are_listed():
     """Pairs that can't be created are left out."""
     assert len([loc for loc in AT_REST_COSTS_PER_GB if '+' in loc]) == 77
-    for pair in ('US-CENTRAL1+US-EAST1', 'US-EAST5+US-WEST1',
-                 'EUROPE-NORTH1+EUROPE-WEST4'):
+    for pair in (
+        'US-CENTRAL1+US-EAST1', 'US-EAST5+US-WEST1',
+        'EUROPE-NORTH1+EUROPE-WEST4'
+    ):
         assert f'dual-region-{pair}' not in AT_REST_COSTS_PER_GB
     for pair in ('EUROPE-WEST10+EUROPE-WEST3', 'EUROPE-WEST12+EUROPE-WEST8'):
         assert f'dual-region-{pair}' in AT_REST_COSTS_PER_GB
@@ -30,5 +32,7 @@ def test_only_available_pairs_are_listed():
 
 def test_dual_region_location_ignores_order_and_case():
     """The same pair always gets the same name."""
-    assert (dual_region_location(['us-west1', 'US-EAST4'])
-            == 'dual-region-US-EAST4+US-WEST1')
+    assert (
+        dual_region_location(['us-west1', 'US-EAST4'])
+        == 'dual-region-US-EAST4+US-WEST1'
+    )

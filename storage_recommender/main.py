@@ -27,7 +27,8 @@ async def lifespan(app_: FastAPI) -> AsyncGenerator[None, None]:
     """Set up logging and share a storage client while the app is running."""
     logging.basicConfig(
         level=logging.INFO,
-        format='%(asctime)s %(levelname)s %(name)s: %(message)s')
+        format='%(asctime)s %(levelname)s %(name)s: %(message)s'
+    )
 
     app_.state.storage = Storage()
     yield
@@ -47,7 +48,8 @@ app = FastAPI(
         'name': 'Leandro Nahabedian',
         'url': 'https://github.com/lnahabedian/storage-recommender',
     },
-    lifespan=lifespan)
+    lifespan=lifespan
+)
 
 logger = logging.getLogger('storage-recommender')
 
@@ -90,26 +92,32 @@ async def drop_table(project: str, name: str) -> None:
     async with Job(project=project) as job:
         query = f'TRUNCATE TABLE `{project}.billing.{name}`'
         response = await job.query(  # type: ignore[attr-defined]
-            {'query': query, 'useLegacySql': False})
-        logger.info('%s rows were TRUNCATED ',
-                    response['dmlStats']['deletedRowCount'])
+            {'query': query, 'useLegacySql': False}
+        )
+        logger.info(
+            '%s rows were TRUNCATED ', response['dmlStats']['deletedRowCount']
+        )
 
 
-async def store_table(project: str, name: str,
-                      rows: Sequence[BaseModel]) -> None:
+async def store_table(
+    project: str, name: str, rows: Sequence[BaseModel]
+) -> None:
     """Insert rows into a table in the billing dataset.
 
     Raises RuntimeError if BigQuery rejects any row.
     """
-    async with Table(dataset_name='billing', table_name=name,
-                     project=project) as table:
+    async with Table(
+        dataset_name='billing', table_name=name, project=project
+    ) as table:
         data = [row.model_dump() for row in rows]
         response = await table.insert(data)  # type: ignore[attr-defined]
         logger.info('INSERT output: %s', response)
         # BigQuery reports rejected rows in a successful response
         if response.get('insertErrors'):
-            raise RuntimeError(f'Rows rejected by BigQuery table {name}: '
-                               f'{response["insertErrors"]}')
+            raise RuntimeError(
+                f'Rows rejected by BigQuery table {name}: '
+                f'{response["insertErrors"]}'
+            )
 
 
 def build_buckets_config() -> list[BucketConfigRow]:

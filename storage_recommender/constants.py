@@ -4,12 +4,14 @@ import itertools
 import os
 
 STORAGE_URL = 'storage.googleapis.com/'
-SCOPES = ['https://www.googleapis.com/auth/monitoring',
-          'https://www.googleapis.com/auth/devstorage.read_write',
-          'https://www.googleapis.com/auth/bigquery.insertdata',
-          ]
-GCP_MONITORING_BASE_URL = os.environ.get('GCP_MONITORING_BASE_URL',
-                                         'https://monitoring.googleapis.com')
+SCOPES = [
+    'https://www.googleapis.com/auth/monitoring',
+    'https://www.googleapis.com/auth/devstorage.read_write',
+    'https://www.googleapis.com/auth/bigquery.insertdata',
+]
+GCP_MONITORING_BASE_URL = os.environ.get(
+    'GCP_MONITORING_BASE_URL', 'https://monitoring.googleapis.com'
+)
 
 SINGLE_CLASS_A_COSTS = [0.005, 0.01, 0.02, 0.05]    # per 1000 ops
 SINGLE_CLASS_B_COSTS = [0.0004, 0.001, 0.01, 0.05]  # per 1000 ops
@@ -188,13 +190,17 @@ def configurable_dual_region_costs() -> dict[str, list[float]]:
         for first, second in itertools.combinations(sorted(regions), 2):
             if (code, first, second) in UNAVAILABLE_DUAL_REGIONS:
                 continue
-            if ('US-EAST5' in (first, second)
-                    and not US_EAST5_PARTNERS & {first, second}):
+            if (
+                'US-EAST5' in (first, second)
+                and not US_EAST5_PARTNERS & {first, second}
+            ):
                 continue
             result[dual_region_location([first, second])] = [
                 round(a + b, 6) for a, b in zip(
                     DUAL_REGION_COSTS_PER_GB[first],
-                    DUAL_REGION_COSTS_PER_GB[second], strict=True)]
+                    DUAL_REGION_COSTS_PER_GB[second], strict=True
+                )
+            ]
     return result
 
 
@@ -206,8 +212,10 @@ TURBO_REPLICATION_COST = 0.04
 # More expensive locations, by prefix: maps the rates above to the local ones.
 REPLICATION_COSTS_BY_LOCATION: dict[str, dict[float, float]] = {
     'multi-region-ASIA': {DEFAULT_REPLICATION_COST: 0.08},
-    'dual-region-ASIA': {DEFAULT_REPLICATION_COST: 0.08,
-                         TURBO_REPLICATION_COST: 0.11},
-    'dual-region-AUSTRALIA': {DEFAULT_REPLICATION_COST: 0.08,
-                              TURBO_REPLICATION_COST: 0.12},
+    'dual-region-ASIA': {
+        DEFAULT_REPLICATION_COST: 0.08, TURBO_REPLICATION_COST: 0.11
+    },
+    'dual-region-AUSTRALIA': {
+        DEFAULT_REPLICATION_COST: 0.08, TURBO_REPLICATION_COST: 0.12
+    },
 }

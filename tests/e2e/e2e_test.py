@@ -14,5 +14,6 @@ async def test_retrieve_data():
             print(response)
             if response:
                 content: dict[str, str] = await response.json(
-                    content_type=None)
+                    content_type=None
+                )
                 assert content['message'] == 'Recommend OK'

@@ -37,8 +37,10 @@ def check_response(content: dict[str, Any]) -> None:
     # HTTP errors are already raised by the session, but a query can also
     # succeed with incomplete data.
     if content.get('partialErrors'):
-        raise RuntimeError('Incomplete data from Cloud Monitoring: '
-                           f'{content["partialErrors"]}')
+        raise RuntimeError(
+            'Incomplete data from Cloud Monitoring: '
+            f'{content["partialErrors"]}'
+        )
 
 
 class DataRetriever:
@@ -48,17 +50,19 @@ class DataRetriever:
     and replications.
     """
 
-    method_to_class = {'WriteObject': 'a', 'ListObjects': 'a',
-                       'ComposeObject': 'a', 'RewriteObject.From': 'a',
-                       'RewriteObject.To': 'a', 'SetIamPolicy': 'a',
-                       'CloneObject.To': 'a', 'CloneObject.From': 'a',
-                       'UpdateObjectMetadata': 'a',
-                       'ReadObject': 'b', 'GetBucketMetadata': 'b',
-                       'GetIamPolicy': 'b', 'GetObjectMetadata': 'b',
-                       'TestIamPermissions': 'b',
-                       'DeleteObject': 'd',
-                       'DeleteBucket': 'f', 'CreateBucket': 'f',
-                       'HttpOptions': 'f', 'UpdateBucketMetadata': 'f'}
+    method_to_class = {
+        'WriteObject': 'a', 'ListObjects': 'a',
+        'ComposeObject': 'a', 'RewriteObject.From': 'a',
+        'RewriteObject.To': 'a', 'SetIamPolicy': 'a',
+        'CloneObject.To': 'a', 'CloneObject.From': 'a',
+        'UpdateObjectMetadata': 'a',
+        'ReadObject': 'b', 'GetBucketMetadata': 'b',
+        'GetIamPolicy': 'b', 'GetObjectMetadata': 'b',
+        'TestIamPermissions': 'b',
+        'DeleteObject': 'd',
+        'DeleteBucket': 'f', 'CreateBucket': 'f',
+        'HttpOptions': 'f', 'UpdateBucketMetadata': 'f'
+    }
 
     def __init__(self, project: str, storage: Storage) -> None:
         """Prepare an empty retriever for the given project."""
@@ -67,8 +71,10 @@ class DataRetriever:
         self.replications: list[ReplicationsRow] = []
         self.project = project
         self.storage = storage
-        self.url = (f'{GCP_MONITORING_BASE_URL}'
-                    f'/v3/projects/{self.project}/timeSeries:query')
+        self.url = (
+            f'{GCP_MONITORING_BASE_URL}'
+            f'/v3/projects/{self.project}/timeSeries:query'
+        )
 
     async def retrieve_data(self, configs: list[BucketConfigRow]) -> None:
         """Fill the attributes with data.
@@ -89,28 +95,29 @@ class DataRetriever:
             self.get_object_count(minutes=15, headers=headers),
             self.storage.list_buckets(self.project),
             self.sum_replications(minutes=90, headers=headers),
-            self.sum_operations(minutes=43800,  # 30 days
-                                headers=headers),
+            self.sum_operations(minutes=43800, headers=headers),  # 30 days
         )
         bucket_bytes, bucket_objects, buckets, _, sum_operations = results
 
         # Any project with buckets has these metrics. Fail instead of letting
         # the caller replace good data with zeros.
-        for name, data in (('total_bytes', bucket_bytes),
-                           ('object_count', bucket_objects),
-                           ('request_count', sum_operations)):
+        for name, data in (
+            ('total_bytes', bucket_bytes),
+            ('object_count', bucket_objects),
+            ('request_count', sum_operations)
+        ):
             if not data:
                 raise RuntimeError(f'Cloud Monitoring returned no {name} data')
 
         self.build_operations(sum_operations)
-        await self.build_bucket_data(buckets, configs,
-                                     bucket_bytes, bucket_objects)
+        await self.build_bucket_data(
+            buckets, configs, bucket_bytes, bucket_objects
+        )
 
-    async def build_bucket_data(self, buckets: list[Bucket],
-                                configs: list[BucketConfigRow],
-                                bucket_bytes: dict[str, int],
-                                bucket_objects: dict[str, int],
-                                ) -> None:
+    async def build_bucket_data(
+        self, buckets: list[Bucket], configs: list[BucketConfigRow],
+        bucket_bytes: dict[str, int], bucket_objects: dict[str, int]
+    ) -> None:
         """Fill self.buckets by merging bucket metadata with Google metrics.
 
         Buckets without a matching config are dropped. Replication prices are
@@ -129,8 +136,9 @@ class DataRetriever:
             storage_class = metadata['storageClass']
             location = f'{metadata["locationType"]}-{metadata["location"]}'
             # Configurable dual-regions only have a generic location (ex US)
-            regions = metadata.get('customPlacementConfig',
-                                   {}).get('dataLocations')
+            regions = metadata.get(
+                'customPlacementConfig', {}
+            ).get('dataLocations')
             if regions:
                 location = dual_region_location(regions)
             for prefix, costs in REPLICATION_COSTS_BY_LOCATION.items():
@@ -142,13 +150,16 @@ class DataRetriever:
 
             config_id = None
             for bucket_conf in configs:
-                if (bucket_conf.location == location
-                        and bucket_conf.storage_class == storage_class):
+                if (
+                    bucket_conf.location == location
+                    and bucket_conf.storage_class == storage_class
+                ):
                     config_id = bucket_conf.config_id
                     break
             if config_id is None:  # Dropping buckets with no config
-                logger.info('Bucket %s does not have bucket config',
-                            bucket.name)
+                logger.info(
+                    'Bucket %s does not have bucket config', bucket.name
+                )
                 continue
             self.buckets.append(BucketsRow(
                 bucket_name=bucket.name, location=location,
@@ -164,8 +175,9 @@ class DataRetriever:
             costs = replication_costs.get(row.bucket_name, {})
             row.replication_price = costs.get(price, price)
 
-    async def query_metrics(self, mql_query: str, headers: dict[str, str],
-                            timeout: int = 10) -> list[TimeSeriesData]:
+    async def query_metrics(
+        self, mql_query: str, headers: dict[str, str], timeout: int = 10
+    ) -> list[TimeSeriesData]:
         """Run a query in Cloud Monitoring and return its time series.
 
         Raises RuntimeError if the response is incomplete.
@@ -176,11 +188,13 @@ class DataRetriever:
         )
         content: dict[str, Any] = await response.json(content_type=None)
         check_response(content)
-        return [TimeSeriesData(item)
-                for item in content.get('timeSeriesData', [])]
+        return [
+            TimeSeriesData(item) for item in content.get('timeSeriesData', [])
+        ]
 
-    async def get_total_bytes(self, minutes: int, headers: dict[str, str],
-                              ) -> dict[str, int]:
+    async def get_total_bytes(
+        self, minutes: int, headers: dict[str, str]
+    ) -> dict[str, int]:
         """Return the size of each bucket in GB, by bucket name."""
         mql_query = (
             'fetch gcs_bucket::'
@@ -200,8 +214,9 @@ class DataRetriever:
 
         return bucket_bytes
 
-    async def get_object_count(self, minutes: int, headers: dict[str, str],
-                               ) -> dict[str, int]:
+    async def get_object_count(
+        self, minutes: int, headers: dict[str, str]
+    ) -> dict[str, int]:
         """Return the number of objects in each bucket, by bucket name."""
         mql_query = (
             'fetch gcs_bucket::'
@@ -220,8 +235,9 @@ class DataRetriever:
 
         return bucket_objects
 
-    async def sum_replications(self, minutes: int, headers: dict[str, str],
-                               ) -> None:
+    async def sum_replications(
+        self, minutes: int, headers: dict[str, str]
+    ) -> None:
         """Fill self.replications with the objects replicated in 30 days.
 
         Prices are the North American and European ones: build_bucket_data
@@ -250,8 +266,9 @@ class DataRetriever:
                 obj_replications_30d=int(time_series.value),
             ))
 
-    async def sum_operations(self, minutes: int, headers: dict[str, str],
-                             ) -> dict[str, dict[str, int]]:
+    async def sum_operations(
+        self, minutes: int, headers: dict[str, str]
+    ) -> dict[str, dict[str, int]]:
         """Return the number of operations by bucket name and class.
 
         Classes are a, b, d (deletions) and f (free). Methods that are not in
@@ -274,13 +291,16 @@ class DataRetriever:
             try:
                 class_ = self.method_to_class[time_series.fst_label()]
             except KeyError:
-                logger.warning('method %s has no class A, B, F or D',
-                               time_series.fst_label())
+                logger.warning(
+                    'method %s has no class A, B, F or D',
+                    time_series.fst_label()
+                )
                 continue
             bucket_name = time_series.snd_label()
             bucket_ops = op_counts.setdefault(bucket_name, {})
-            bucket_ops[class_] = (bucket_ops.get(class_, 0)
-                                  + int(time_series.value))
+            bucket_ops[class_] = (
+                bucket_ops.get(class_, 0) + int(time_series.value)
+            )
         return op_counts
 
     def build_operations(self, op_counts: dict[str, dict[str, int]]) -> None:
