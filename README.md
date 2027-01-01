@@ -261,3 +261,10 @@ This query is similar to the previous one but it shows three differences:
   therefore, the `replication_costs` is 0 which is desired. When multi or dual
   region this sum will be 1 and we will end up calculating `replication_costs`
   as it was in previous query.
+
+## About this project
+
+This is my own work, and I share it here as part of my portfolio. If you want to
+use it, please ask me first.
+
+Leandro Nahabedian

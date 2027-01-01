@@ -5,7 +5,6 @@ description = "Publishes a google cloud storage recommendation plan in bigquery.
 
 repository = "https://github.com/lnahabedian/storage-recommender"
 authors = ["Leandro Nahabedian"]
-license = "MIT"
 
 [tool.poetry.dependencies]
 python = ">=3.11,<3.15"
