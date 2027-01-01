@@ -1,0 +1,55 @@
+[tool.poetry]
+name = "storage-recommender"
+version = "0.0.0"
+description = "Publishes a google cloud storage recommendation plan in bigquery."
+
+repository = "https://github.com/lnahabedian/storage-recommender"
+authors = ["Leandro Nahabedian"]
+license = "MIT"
+
+[tool.poetry.dependencies]
+python = ">=3.11,<3.15"
+aiohttp = "3.8.4"
+fastapi = "0.100.1"
+google-auth = "2.21.0"
+gcloud-aio-bigquery = "6.3.0"
+gcloud-aio-storage = "8.3.0"
+pydantic = "2.3.0"
+python-dateutil = "2.8.2"
+uvicorn = "0.22.0"
+
+[tool.poetry.group.dev.dependencies]
+mypy = "2.5.0"
+pytest = "7.4.0"
+pytest-asyncio = "0.21.0"
+ruff = "0.17.8"
+
+[tool.pytest.ini_options]
+addopts = "-Werror"
+
+[tool.mypy]
+strict = true
+packages = ["storage_recommender"]
+plugins = ["pydantic.mypy"]
+
+[tool.ruff]
+line-length = 79
+
+[tool.ruff.lint]
+# pycodestyle, pyflakes, isort, pep8-naming, pydocstyle and bugbear
+select = ["E", "W", "F", "I", "N", "D", "B"]
+
+[tool.ruff.lint.pydocstyle]
+convention = "pep257"
+
+[tool.ruff.lint.pep8-naming]
+# BigQuery column names
+ignore-names = ["size_GB", "avg_obj_per_GB"]
+
+[tool.ruff.lint.isort]
+force-single-line = true
+order-by-type = false
+
+[build-system]
+requires = ["poetry-core>=1.0.0"]
+build-backend = "poetry.core.masonry.api"

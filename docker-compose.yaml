@@ -1,0 +1,39 @@
+version: "3"
+
+services:
+  storage_recommender:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      target: application
+    image: storage-recommender
+    environment:
+      - GOOGLE_CLOUD_PROJECT=my-project
+      - GOOGLE_APPLICATION_CREDENTIALS=/run/secrets/gcp-key
+    secrets:
+      - gcp-key
+    ports:
+      - "8080:8080"
+    healthcheck:
+      test: curl --fail 127.0.0.1:8080
+      interval: 1s
+      timeout: 1s
+      retries: 15
+
+  tests:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      target: test_environment
+    image: storage-recommender-test
+    environment:
+      - GOOGLE_CLOUD_PROJECT=my-project
+    depends_on:
+      storage_recommender:
+        condition: service_healthy
+
+secrets:
+  gcp-key:
+    # Path to a service account key. Without it the app starts, but /recommend
+    # can't authenticate.
+    file: ${GOOGLE_APPLICATION_CREDENTIALS:-/dev/null}

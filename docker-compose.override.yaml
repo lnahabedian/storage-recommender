@@ -1,0 +1,10 @@
+version: "3"
+
+services:
+  storage_recommender:
+    volumes:
+      - ./storage_recommender:/app
+
+  tests:
+    volumes:
+      - .:/app
