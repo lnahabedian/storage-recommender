@@ -157,11 +157,12 @@ Run it locally
 ~~~~~~~~~~~~~~
 
 Set ``GOOGLE_APPLICATION_CREDENTIALS`` to the path of a service account key and
-start the app with docker compose:
+``GOOGLE_CLOUD_PROJECT`` to your project, and start the app with docker compose:
 
 .. code-block:: console
 
   export GOOGLE_APPLICATION_CREDENTIALS=/path/to/key.json
+  export GOOGLE_CLOUD_PROJECT=<project>
   docker compose up --build storage_recommender
   curl -X POST http://localhost:8080/recommend?dryrun=1
 
