@@ -1,5 +1,10 @@
 # Storage Recommender
 
+I found mismatches between my GCS billing and my actual GCS usage. So I created
+this repo to understand where the money goes, and if I can save some of it by
+changing the location of my buckets and/or their storage class (`STANDARD`,
+`NEARLINE`, `COLDLINE` or `ARCHIVE`).
+
 The intention of this project is to have a better understanding on how Google
 bills us for using google buckets. Information provided in gcs billing page is
 not very accurate and they give us the total cost of a month (or last 30 days).
