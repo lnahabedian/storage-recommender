@@ -43,7 +43,6 @@ async def replace_table(
 
 
 async def truncate_table(project: str, name: str) -> None:
-    """Delete all the rows of a table in the billing dataset."""
     job = Job(project=project)
     try:
         query = f'TRUNCATE TABLE `{project}.{DATASET}.{name}`'

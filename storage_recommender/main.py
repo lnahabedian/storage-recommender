@@ -55,7 +55,6 @@ logger = logging.getLogger('storage-recommender')
 
 @app.get('/')
 async def root() -> dict[str, str]:
-    """Report that the service is up."""
     return {'message': 'OK'}
 
 

@@ -1,5 +1,3 @@
-"""Tests for the table replacement, using a fake BigQuery session."""
-
 import json
 import types
 
@@ -29,7 +27,6 @@ class FakeBigQuery:
     """Stand in for Table and Job, answering with the given jobs in order."""
 
     def __init__(self, *jobs):
-        """Set the answers of the upload and of each status request."""
         self.jobs = list(jobs)
         self.requests = []
         self.queries = []
@@ -38,11 +35,9 @@ class FakeBigQuery:
         self.table_name = 'gcs_operations'
 
     async def headers(self):
-        """Return fake credentials."""
         return {'Authorization': 'Bearer token'}
 
     async def answer(self, method, url, **kwargs):
-        """Record a request and return the next job."""
         self.requests.append((method, url, kwargs))
         content = self.jobs.pop(0)
 
@@ -51,19 +46,15 @@ class FakeBigQuery:
         return types.SimpleNamespace(json=json_)
 
     async def post(self, url, **kwargs):
-        """Answer to an upload."""
         return await self.answer('POST', url, **kwargs)
 
     async def get(self, url, **kwargs):
-        """Answer to a status request."""
         return await self.answer('GET', url, **kwargs)
 
     async def query(self, request):
-        """Record a query."""
         self.queries.append(request['query'])
 
     async def close(self):
-        """Record that the session was closed."""
         self.closed = True
 
 
@@ -81,7 +72,6 @@ def replace(monkeypatch):
 
 @pytest.mark.asyncio
 async def test_rows_are_replaced_in_a_single_job(replace):
-    """One upload has all the rows and replaces the old ones."""
     fake = FakeBigQuery(job('PENDING'), job('RUNNING'), job('DONE'))
     await replace(fake, ROWS)
 
@@ -112,7 +102,6 @@ async def test_job_is_requested_in_its_location(replace):
 
 @pytest.mark.asyncio
 async def test_failed_job_is_an_error(replace):
-    """The reason of the failure is reported and nothing is truncated."""
     fake = FakeBigQuery(
         job('RUNNING'), job('DONE', errorResult={'message': 'bad row'})
     )
@@ -124,7 +113,6 @@ async def test_failed_job_is_an_error(replace):
 
 @pytest.mark.asyncio
 async def test_endless_job_is_an_error(monkeypatch, replace):
-    """The request doesn't hang if the job never ends."""
     monkeypatch.setattr(table_loader, 'LOAD_TIMEOUT_SECONDS', 0.05)
     fake = FakeBigQuery(*[job('RUNNING')] * 100000)
     with pytest.raises(TimeoutError):
@@ -134,7 +122,6 @@ async def test_endless_job_is_an_error(monkeypatch, replace):
 
 @pytest.mark.asyncio
 async def test_no_rows_empties_the_table(replace):
-    """Old rows are deleted when there is nothing to replace them."""
     fake = FakeBigQuery()
     await replace(fake, [])
     assert fake.queries == ['TRUNCATE TABLE `project.billing.gcs_operations`']

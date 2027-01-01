@@ -65,7 +65,6 @@ class DataRetriever:
     }
 
     def __init__(self, project: str, storage: Storage) -> None:
-        """Prepare an empty retriever for the given project."""
         self.buckets: list[BucketsRow] = []
         self.operations: list[OperationsRow] = []
         self.replications: list[ReplicationsRow] = []
@@ -210,14 +209,13 @@ class DataRetriever:
         bucket_bytes: dict[str, int] = {}
         for time_series in all_series:
             size_gb = bytes_to_gb(time_series.value)
-            bucket_bytes[time_series.fst_label()] = size_gb
+            bucket_bytes[time_series.first_label()] = size_gb
 
         return bucket_bytes
 
     async def get_object_count(
         self, minutes: int, headers: dict[str, str]
     ) -> dict[str, int]:
-        """Return the number of objects in each bucket, by bucket name."""
         mql_query = (
             'fetch gcs_bucket::'
             f'{STORAGE_URL}storage/object_count '
@@ -231,7 +229,7 @@ class DataRetriever:
 
         bucket_objects: dict[str, int] = {}
         for time_series in all_series:
-            bucket_objects[time_series.fst_label()] = int(time_series.value)
+            bucket_objects[time_series.first_label()] = int(time_series.value)
 
         return bucket_objects
 
@@ -257,12 +255,13 @@ class DataRetriever:
         all_series = await self.query_metrics(mql_query, headers)
 
         for time_series in all_series:
-            if time_series.fst_label() != 'DEFAULT':
+            if time_series.first_label() != 'DEFAULT':
                 price = TURBO_REPLICATION_COST
             else:
                 price = DEFAULT_REPLICATION_COST
             self.replications.append(ReplicationsRow(
-                bucket_name=time_series.snd_label(), replication_price=price,
+                bucket_name=time_series.second_label(),
+                replication_price=price,
                 obj_replications_30d=int(time_series.value),
             ))
 
@@ -289,14 +288,14 @@ class DataRetriever:
         # Creating a dict[bucket_name, dict[ [a|b|d|f] : amount]]
         for time_series in all_series:
             try:
-                class_ = self.method_to_class[time_series.fst_label()]
+                class_ = self.method_to_class[time_series.first_label()]
             except KeyError:
                 logger.warning(
                     'method %s has no class A, B, F or D',
-                    time_series.fst_label()
+                    time_series.first_label()
                 )
                 continue
-            bucket_name = time_series.snd_label()
+            bucket_name = time_series.second_label()
             bucket_ops = op_counts.setdefault(bucket_name, {})
             bucket_ops[class_] = (
                 bucket_ops.get(class_, 0) + int(time_series.value)

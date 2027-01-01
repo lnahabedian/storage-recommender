@@ -1,5 +1,3 @@
-"""Tests for the data extraction, using a fake storage client."""
-
 import types
 
 import pytest
@@ -37,17 +35,14 @@ class FakeStorage:
     """Answer each Monitoring query with the content set for its metric."""
 
     def __init__(self, metrics=None):
-        """Set the response content of each metric."""
         self.metrics = metrics or {}
         self.session = self
         self.token = types.SimpleNamespace(get=self.get_token)
 
     async def get_token(self):
-        """Return a fake access token."""
         return 'token'
 
     async def post(self, _url, data, **_kwargs):
-        """Return the content of the metric named in the query."""
         for metric, content in self.metrics.items():
             if metric in data:
                 async def json(content=content, **_kwargs):
@@ -56,11 +51,9 @@ class FakeStorage:
         raise AssertionError(f'unexpected query {data}')
 
     async def list_buckets(self, _project):
-        """Return a single bucket."""
         return [types.SimpleNamespace(name='us')]
 
     async def get_bucket_metadata(self, name):
-        """Return the metadata of a bucket in BUCKETS."""
         location_type, location, regions = BUCKETS[name]
         metadata = {
             'storageClass': 'STANDARD', 'locationType': location_type,
@@ -73,7 +66,6 @@ class FakeStorage:
 
 @pytest.fixture
 def configs():
-    """Return the STANDARD price of every location."""
     return [
         BucketConfigRow(
             config_id=index, location=location, storage_class='STANDARD',
@@ -86,7 +78,6 @@ def configs():
 
 @pytest.fixture
 def metrics():
-    """Return valid content for every metric."""
     return {
         'total_bytes': {'timeSeriesData': [series(2**31, 'us')]},
         'object_count': {'timeSeriesData': [series(10, 'us')]},
@@ -103,7 +94,6 @@ def metrics():
     (0, 0), (1, 1), (2**30, 1), (2**30 + 1, 2), (100 * 2**30, 100),
 ])
 def test_bytes_to_gb(size, expected):
-    """Sizes are rounded up to the next gibibyte."""
     assert bytes_to_gb(size) == expected
 
 
@@ -128,7 +118,6 @@ async def test_buckets_are_matched_to_their_price(configs):
 
 @pytest.mark.asyncio
 async def test_replication_price_depends_on_location(configs):
-    """Asian and Australian buckets have their own rates."""
     retriever = DataRetriever('project', FakeStorage())
     default, turbo = 0.02, 0.04
     rates = {
@@ -156,7 +145,6 @@ async def test_replication_price_depends_on_location(configs):
 
 @pytest.mark.asyncio
 async def test_unknown_methods_are_not_counted():
-    """Unknown methods don't crash or inflate another class."""
     # The unknown method comes both first and after a known one
     storage = FakeStorage({'request_count': {'timeSeriesData': [
         series(1000, 'NewMethod', 'us'),
@@ -171,7 +159,6 @@ async def test_unknown_methods_are_not_counted():
 
 @pytest.mark.asyncio
 async def test_retrieve_data(configs, metrics):
-    """Every kind of row is filled from the metrics."""
     retriever = DataRetriever('project', FakeStorage(metrics))
     await retriever.retrieve_data(configs)
 
@@ -209,7 +196,6 @@ async def test_missing_metric_fails(configs, metrics, metric):
     'object_replications_last_30d'
 ])
 async def test_partial_data_fails(configs, metrics, metric):
-    """Partial errors are not ignored."""
     metrics[metric]['partialErrors'] = [{'message': 'too slow'}]
     with pytest.raises(RuntimeError, match='too slow'):
         await DataRetriever(

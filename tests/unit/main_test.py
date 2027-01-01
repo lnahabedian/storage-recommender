@@ -1,5 +1,3 @@
-"""Tests for the service, without calling BigQuery."""
-
 import types
 
 import pytest
@@ -38,7 +36,6 @@ def replaced(monkeypatch):
 @pytest.mark.asyncio
 @pytest.mark.parametrize('dryrun,expected', [(False, TABLES), (True, [])])
 async def test_recommend(replaced, dryrun, expected):
-    """All the tables are written, unless it is a dry run."""
     await main.recommend(dryrun=dryrun)
     assert replaced == expected
 
@@ -47,7 +44,6 @@ async def test_recommend(replaced, dryrun, expected):
 async def test_tables_are_untouched_when_retrieval_fails(
     monkeypatch, replaced
 ):
-    """Old data is kept when there is no new data."""
     async def fail(*_args):
         raise RuntimeError('no data')
 
@@ -64,7 +60,6 @@ def test_recommend_is_only_available_with_post():
 
 
 def test_build_buckets_config():
-    """There is a row per location and storage class."""
     rows = main.build_buckets_config()
     assert [row.config_id for row in rows] == list(range(132 * 4))
     row = next(

@@ -8,7 +8,6 @@ URL = 'http://storage_recommender:8080/'
 
 @pytest.mark.asyncio
 async def test_retrieve_data():
-    """A dry run retrieves all the data successfully."""
     async with aiohttp.ClientSession() as session:
         async with session.post(f'{URL}recommend?dryrun=1') as response:
             print(response)

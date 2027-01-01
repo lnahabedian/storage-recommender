@@ -38,6 +38,8 @@ line-length = 79
 [tool.ruff.lint]
 # pycodestyle, pyflakes, isort, pep8-naming, pydocstyle and bugbear
 select = ["E", "W", "F", "I", "N", "D", "B"]
+# Docstrings are optional when the name says it all
+ignore = ["D1"]
 
 [tool.ruff.lint.pydocstyle]
 convention = "pep257"
